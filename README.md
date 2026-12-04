@@ -49,6 +49,11 @@ replace the `artifacthub.io/changes` annotation with the changes of the new vers
 [`.github/workflows/release.yaml`](.github/workflows/release.yaml) creates the GitHub Release and updates the Helm
 repository on the `gh-pages` branch, which [Artifact Hub](https://artifacthub.io) indexes.
 
+[Renovate](https://docs.renovatebot.com) ([`renovate.json`](renovate.json)) opens a pull request for each new Docat
+image that updates `appVersion` and the `artifacthub.io/images` annotation and bumps the chart `version`.
+Replace the `artifacthub.io/changes` annotation in that pull request before merging. It also keeps the GitHub Actions
+and the CI tools (kubeconform, k3d) up to date.
+
 ## License
 
 [MIT](LICENSE)

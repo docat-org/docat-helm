@@ -1,0 +1,68 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Docat image: Chart.yaml appVersion and the Artifact Hub images annotation",
+      "managerFilePatterns": [
+        "/(^|/)Chart\\.yaml$/"
+      ],
+      "matchStrings": [
+        "appVersion:\\s*\"?(?<currentValue>[^\"\\s]+)\"?",
+        "image:\\s*ghcr\\.io/docat-org/docat:(?<currentValue>[^\\s]+)"
+      ],
+      "depNameTemplate": "ghcr.io/docat-org/docat",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "yannh/kubeconform version in the CI workflow",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/ci\\.yaml$/"
+      ],
+      "matchStrings": [
+        "KUBECONFORM_VERSION:\\s*(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "yannh/kubeconform",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "k3d-io/k3d version in the CI workflow",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/ci\\.yaml$/"
+      ],
+      "matchStrings": [
+        "K3D_VERSION:\\s*(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "k3d-io/k3d",
+      "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "A new Docat image is a new chart release: bump the chart version too",
+      "matchDepNames": [
+        "ghcr.io/docat-org/docat"
+      ],
+      "bumpVersions": [
+        {
+          "filePatterns": [
+            "{{packageFileDir}}/Chart.yaml"
+          ],
+          "matchStrings": [
+            "(?m)^version:\\s*(?<version>\\S+)"
+          ],
+          "bumpType": "{{#if isPatch}}patch{{else}}minor{{/if}}"
+        }
+      ],
+      "prBodyNotes": [
+        "Before merging, replace the `artifacthub.io/changes` annotation in `charts/docat/Chart.yaml` with the changes of this release."
+      ]
+    }
+  ]
+}
