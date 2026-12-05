@@ -49,6 +49,11 @@ replace the `artifacthub.io/changes` annotation with the changes of the new vers
 [`.github/workflows/release.yaml`](.github/workflows/release.yaml) creates the GitHub Release and updates the Helm
 repository on the `gh-pages` branch, which [Artifact Hub](https://artifacthub.io) indexes.
 
+New Docat releases are picked up by [`.github/workflows/update-docat.yaml`](.github/workflows/update-docat.yaml),
+which runs weekly (or manually) and opens a pull request that updates `appVersion`, the chart `version` and the
+Artifact Hub annotations, then runs the CI on it. Merging that pull request releases the chart.
+[Dependabot](.github/dependabot.yml) keeps the GitHub Actions up to date.
+
 ## License
 
 [MIT](LICENSE)
