@@ -1,0 +1,86 @@
+name: Update Docat
+
+# Checks for a new Docat release and opens a pull request that updates the chart to it:
+# appVersion, chart version and the Artifact Hub annotations. Merging it releases the chart.
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+env:
+  CHART_YAML: charts/docat/Chart.yaml
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Update the chart to the latest Docat release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest="$(gh release view --repo docat-org/docat --json tagName --jq .tagName)"
+          current="$(yq '.appVersion' "${CHART_YAML}")"
+          echo "Latest Docat release: ${latest}, chart appVersion: ${current}"
+
+          if [[ "${latest}" == "${current}" ]] || \
+            [[ "$(printf '%s\n%s\n' "${current}" "${latest}" | sort -V | tail -n1)" != "${latest}" ]]; then
+            echo "Chart is up to date"
+            exit 0
+          fi
+
+          branch="update-docat/${latest}"
+          if git ls-remote --exit-code --heads origin "${branch}" >/dev/null; then
+            echo "Branch ${branch} already exists, skipping"
+            exit 0
+          fi
+
+          if ! docker manifest inspect "ghcr.io/docat-org/docat:${latest}" >/dev/null; then
+            echo "Image ghcr.io/docat-org/docat:${latest} is not published yet, skipping"
+            exit 0
+          fi
+
+          # Docat patch release: chart patch release, otherwise a chart minor release
+          IFS=. read -r chart_major chart_minor chart_patch <<<"$(yq '.version' "${CHART_YAML}")"
+          if [[ "${current%.*}" == "${latest%.*}" ]]; then
+            chart_version="${chart_major}.${chart_minor}.$((chart_patch + 1))"
+          else
+            chart_version="${chart_major}.$((chart_minor + 1)).0"
+          fi
+
+          export DOCAT_VERSION="${latest}" CHART_VERSION="${chart_version}"
+          export IMAGES="- name: docat
+            image: ghcr.io/docat-org/docat:${latest}
+          "
+          export CHANGES="- kind: changed
+            description: Update Docat to ${latest}
+            links:
+              - name: Docat ${latest} release notes
+                url: https://github.com/docat-org/docat/releases/tag/${latest}
+          "
+          yq -i '
+            .version = strenv(CHART_VERSION) |
+            .appVersion = strenv(DOCAT_VERSION) | .appVersion style="double" |
+            .annotations."artifacthub.io/images" = (strenv(IMAGES) | . style="literal") |
+            .annotations."artifacthub.io/changes" = (strenv(CHANGES) | . style="literal")
+          ' "${CHART_YAML}"
+          git diff
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git commit -am "feat: Update Docat to ${latest}"
+          git push origin "${branch}"
+
+          gh pr create --base main --head "${branch}" \
+            --title "feat: Update Docat to ${latest}" \
+            --body "Updates the chart to [Docat ${latest}](https://github.com/docat-org/docat/releases/tag/${latest}) and bumps the chart to \`${chart_version}\`. Merging it releases the chart."
+
+          # Pull requests opened with the GITHUB_TOKEN do not trigger workflows, so run the CI on the branch
+          gh workflow run ci.yaml --ref "${branch}"
