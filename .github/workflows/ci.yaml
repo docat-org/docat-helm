@@ -27,7 +27,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: azure/setup-helm@v4
 
@@ -67,7 +67,7 @@ jobs:
           ${{ fromJSON(inputs.image-tag && format('["{0}"]', inputs.image-tag) || '["appVersion", "latest"]') }}
     name: install (${{ matrix.image-tag }})
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: azure/setup-helm@v4
 
@@ -124,7 +124,7 @@ jobs:
       PREVIOUS_CHART_REF: 17f518452d52b26717fbdee16ff0a86067443052
       PREVIOUS_CHART_DIR: /tmp/previous-chart
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
